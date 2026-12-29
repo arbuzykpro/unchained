@@ -101,10 +101,25 @@ function serverFor(root) {
 }
 const pageUrl = async (root, p) => (await serverFor(root)) + path.relative(fs.realpathSync(root), inside(root, p)).split(path.sep).map(encodeURIComponent).join("/");
 
+/** prompt() does nothing in the preview, and only fails once somebody clicks, so look for it in the code. */
+function unsupportedPopups(root, file) {
+  const html = fs.readFileSync(file, "utf8"), found = [];
+  const files = [[path.basename(file), html]];
+  for (const m of html.matchAll(/<script[^>]+src=["']([^"'?#]+)/gi)) {
+    if (/^(?:[a-z]+:)?\/\//i.test(m[1])) continue;
+    try { files.push([m[1], fs.readFileSync(inside(root, path.relative(root, path.resolve(path.dirname(file), m[1].replace(/^\//, "")))), "utf8")]); } catch {}
+  }
+  if (files.some(([, t]) => /function\s+prompt\b|\b(?:const|let|var)\s+prompt\b/.test(t))) return found; // the page has its own
+  for (const [name, t] of files) t.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, " ")).split("\n").forEach((line, i) => {
+    if (/(?:^|[^\w$.'"`])(?:window\.)?prompt\s*\((?![^)]*\)\s*\{)/.test(line.replace(/(^|\s)\/\/.*$/, "")) && found.length < 5) found.push(`${name} line ${i + 1} uses the browser's prompt() pop-up, which does not work here. Use a text box and a button in the page instead.`);
+  });
+  return found;
+}
+
 async function checkPage(root, page, script) {
   const file = inside(root, page);
   if (!fs.existsSync(file)) throw new Error("File not found.");
-  const problems = [];
+  const problems = unsupportedPopups(root, file);
   const w = new BrowserWindow({ show: false, width: 1100, height: 760, webPreferences: { partition: "preview-check", sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, disableDialogs: true } });
   const wc = w.webContents;
   const limit = (p, ms, what) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(what + " took too long (possible endless loop).")), ms); })]).finally(() => clearTimeout(t)); };

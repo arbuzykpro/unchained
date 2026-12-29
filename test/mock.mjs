@@ -15,6 +15,10 @@ function reply(q) {
     if (tools === 2) return tc("check_page", { path: "index.html", script: "document.getElementById('b').click();document.getElementById('b').click();return document.getElementById('n').textContent" });
     return say("Built the counter.");
   }
+  if (/popup/.test(u)) { const bad = "document.getElementById('b').onclick=()=>{const t = prompt('Task?');document.getElementById('n').textContent=t}";
+    if (!since.length) return tc("write_file", { path: "index.html", content: page(bad) });
+    if (/^\[Automatic check/.test(last.content)) return tc("write_file", { path: "index.html", content: page(good + ";/* the prompt (old) */const ai={prompt(){}};ai.prompt()") });
+    return say("Built it."); }
   if (/paste/.test(u)) return say("Here you go:\n\n**notes.html**\n```html\n" + page(good, "Pasted").replace(/></g, ">\n<") + "\n\n\n\n\n\n```\nEnjoy.");
   if (/command/.test(u)) return tools ? say("Result: " + last.content) : tc("run_command", { command: "Write-Output ('he'+'llo')" });
   if (/escape/.test(u)) return tools ? say("Result: " + last.content) : tc("write_file", { path: "../evil.txt", content: "x" });

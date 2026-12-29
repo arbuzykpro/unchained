@@ -13,6 +13,7 @@ Rules:
 - When asked to make or change something, use write_file and edit_file. Never paste code in your reply.
 - Make complete, working, good-looking results. No placeholders, no "TODO", no missing features.
 - For apps, games, tools and pages, prefer one self-contained index.html with inline CSS and JavaScript, unless the user wants something else. Do not depend on internet files.
+- Never use prompt(), it does not work here. Ask for input with text boxes in the page.
 - After building a page, use check_page with a script that clicks the main controls and returns what changed. Fix every problem you find.
 - For other programs, run them with run_command to prove they work.
 - Never fake a feature. A button that only shows "done" or "success" without doing the work is a bug. If part of a request cannot really be done, say so first, in plain words, and build only what is real.
