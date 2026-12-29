@@ -1,7 +1,7 @@
 {
   "name": "unchained",
   "productName": "Unchained",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "A private desktop assistant that builds things with a local model",
   "main": "main.js",
   "scripts": {

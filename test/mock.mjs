@@ -1,5 +1,5 @@
 // A scripted stand-in for Ollama, to force specific situations.
-import http from "node:http";
+import http from "node:http"; import { readFileSync } from "node:fs";
 export const seen = [];
 const tc = (name, args) => ({ message: { role: "assistant", content: "", tool_calls: [{ function: { name, arguments: args } }] } });
 const say = (t) => ({ message: { role: "assistant", content: t } });
@@ -15,6 +15,10 @@ function reply(q) {
     if (tools === 2) return tc("check_page", { path: "index.html", script: "document.getElementById('b').click();document.getElementById('b').click();return document.getElementById('n').textContent" });
     return say("Built the counter.");
   }
+  const given = u.match(/^file (.+)$/);
+  if (given) return !since.length ? tc("write_file", { path: "index.html", content: readFileSync(given[1], "utf8") }) : /^\[Automatic check/.test(last.content) ? tc("write_file", { path: "index.html", content: page(good) }) : say("Built it.");
+  if (/click bug/.test(u)) { const bad = "document.getElementById('b').onclick=()=>{document.querySelectorAll('p').filter(x=>x)}";
+    return !since.length ? tc("write_file", { path: "index.html", content: page(bad) }) : /^\[Automatic check/.test(last.content) ? tc("write_file", { path: "index.html", content: page(good) }) : say("Built it."); }
   if (/popup/.test(u)) { const bad = "document.getElementById('b').onclick=()=>{const t = prompt('Task?');document.getElementById('n').textContent=t}";
     if (!since.length) return tc("write_file", { path: "index.html", content: page(bad) });
     if (/^\[Automatic check/.test(last.content)) return tc("write_file", { path: "index.html", content: page(good + ";/* the prompt (old) */const ai={prompt(){}};ai.prompt()") });

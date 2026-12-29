@@ -247,7 +247,7 @@ async function runAgent(chat, host) {
             push({ role: "user", auto: true, content: `[Automatic check of ${page}] Problems found:\n${cut(r.problems.join("\n"), 2500)}\nFix them in the files now.` });
             continue;
           }
-          msg.check = { page, problems: r.problems };
+          msg.check = { page, problems: r.problems, tried: r.tried };
           store.saveChat(chat);
         }
       }

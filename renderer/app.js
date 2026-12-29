@@ -59,7 +59,7 @@ function render() {
     if (m.stopped) box.append(el("p", { className: "none", textContent: "Stopped." }));
     if (m.error) box.append(el("div", { className: "error", textContent: m.error }));
     (m.tool_calls ?? []).forEach((tc, k) => box.append(stepNode(tc, ms[i + 1 + k]?.role === "tool" ? ms[i + 1 + k] : null)));
-    if (m.check) box.append(el("p", { className: m.check.problems.length ? "badtext" : "good", textContent: m.check.problems.length ? `${m.check.page} still has problems: ${m.check.problems.join("; ")}` : `${m.check.page} opened without errors.` }));
+    if (m.check) box.append(el("p", { className: m.check.problems.length ? "badtext" : "good", textContent: m.check.problems.length ? `${m.check.page} still has problems: ${m.check.problems.join("; ")}` : `${m.check.page} opened without errors${m.check.tried ? `, and ${m.check.tried === 1 ? "its one control was" : m.check.tried + " controls were"} tried` : ""}.` }));
     if (m.untested?.length) box.append(el("p", { className: "badtext", textContent: `Not tested: ${m.untested.join(", ")}. Nothing has run ${m.untested.length > 1 ? "these files" : "this file"}, so it may not work.` }));
     if (!m.tool_calls && busyChat !== chat.id || m.checkpoint) {
       const t = el("div", { className: "tools" });

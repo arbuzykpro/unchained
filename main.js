@@ -116,6 +116,36 @@ function unsupportedPopups(root, file) {
   return found;
 }
 
+/** Runs inside the page: fills in the boxes, presses the buttons, and notes which press caused which error. */
+async function useControls() {
+  const errors = [], pressed = new Set(), end = Date.now() + 5000, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // These come from the hidden test window (no focus, no permissions), not from the page's own code.
+  const notTheirs = /NotAllowedError|AbortError|SecurityError|NotSupportedError|NotFoundError: Requested device|not focused|permission|fullscreen|pointer ?lock|play\(\)/i;
+  let step = "";
+  const note = (e) => { const m = String(e?.stack && e?.message ? `${e.name}: ${e.message}` : e?.message ?? e); if (step && !notTheirs.test(m) && errors.length < 5 && !errors.some((x) => x.endsWith(m))) errors.push(`After ${step}: ${m}`); };
+  const onError = (e) => note(e.error ?? e.message), onReject = (e) => note(e.reason);
+  addEventListener("error", onError); addEventListener("unhandledrejection", onReject);
+  window.alert = () => {}; window.confirm = () => true;
+  const visible = (n) => n.getClientRects().length && getComputedStyle(n).visibility !== "hidden" && !n.disabled;
+  const VALUE = { number: "5", range: "5", date: "2030-01-15", time: "10:30", "datetime-local": "2030-01-15T10:30", month: "2030-01", week: "2030-W03", email: "test@example.com", url: "https://example.com", tel: "5550100", color: "#33aa77" };
+  const fill = () => { for (const n of document.querySelectorAll("input,textarea")) {
+    if (!visible(n) || n.readOnly || n.value || /^(checkbox|radio|file|button|submit|reset|image|hidden|password)$/.test(n.type)) continue;
+    n.value = VALUE[n.type] ?? "Test item"; n.dispatchEvent(new Event("input", { bubbles: true })); n.dispatchEvent(new Event("change", { bubbles: true }));
+  } };
+  // Controls that appear along the way (such as a new item's Delete button) get a turn too.
+  while (Date.now() < end && pressed.size < 40) {
+    const n = [...document.querySelectorAll("button,input[type=button],input[type=submit],input[type=checkbox],[role=button]")].find((x) => !pressed.has(x) && visible(x) && !x.closest("a[href]"));
+    if (!n) break;
+    pressed.add(n);
+    const name = (n.innerText || n.value || n.getAttribute("aria-label") || n.title || n.id || n.type || "a control").trim().replace(/\s+/g, " ").slice(0, 40);
+    step = "filling in the boxes"; fill();
+    step = `pressing "${name}"`; n.click(); await wait(70);
+  }
+  await wait(250);
+  removeEventListener("error", onError); removeEventListener("unhandledrejection", onReject);
+  return { errors, tried: pressed.size };
+}
+
 async function checkPage(root, page, script) {
   const file = inside(root, page);
   if (!fs.existsSync(file)) throw new Error("File not found.");
@@ -126,8 +156,11 @@ async function checkPage(root, page, script) {
   try {
     wc.setAudioMuted(true);
     wc.setWindowOpenHandler(() => ({ action: "deny" }));
-    wc.on("console-message", (e) => { if (e.level === "error" && problems.length < 15) problems.push(`${e.message} (${path.basename(e.sourceId || page)}:${e.lineNumber})`); });
+    wc.on("will-navigate", (e) => e.preventDefault());
+    let using = false, tried = 0;
+    wc.on("console-message", (e) => { if (using) return; if (e.level === "error" && problems.length < 15) problems.push(`${e.message} (${path.basename(e.sourceId || page)}:${e.lineNumber})`); });
     wc.on("render-process-gone", () => problems.push("The page crashed."));
+    session.fromPartition("preview-check").removeAllListeners("will-download").on("will-download", (e) => e.preventDefault());
     session.fromPartition("preview-check").webRequest.onCompleted((d) => { if (d.statusCode >= 400 && !d.url.endsWith("favicon.ico")) problems.push(`Missing file: ${d.url.replace(/^http:\/\/127\.0\.0\.1:\d+\//, "")}`); });
     let info = {}, result;
     try {
@@ -146,9 +179,14 @@ async function checkPage(root, page, script) {
         await new Promise((r) => setTimeout(r, 200));
       } catch (e) { scriptError = e.message; }
     }
+    if (info.elements && !problems.length) {
+      using = true; // the page's own error report below also says which button it was
+      try { const u = await limit(wc.executeJavaScript(`(${useControls})()`, true), 9000, "Using the page's controls"); tried = u.tried; problems.push(...u.errors); }
+      catch (e) { if (/endless loop/.test(e.message)) problems.push(e.message); } // a page that reloads itself ends the try-out early
+    }
     const unique = [...new Set(problems)];
-    const report = [unique.length ? "PROBLEMS:\n- " + unique.join("\n- ") : "No errors.", `Title: ${info.title || "(none)"}. Controls: ${info.controls ?? 0}.`, info.text && "Visible text:\n" + info.text, script && (scriptError ? "Your test script failed: " + scriptError : "Test script returned: " + (result ?? "undefined (return a value to see it)"))].filter(Boolean).join("\n");
-    return { problems: unique, report: report.slice(0, 5000) };
+    const report = [unique.length ? "PROBLEMS:\n- " + unique.join("\n- ") : "No errors.", `Title: ${info.title || "(none)"}. Controls: ${info.controls ?? 0}.`, tried && `${tried} controls were pressed automatically.`, info.text && "Visible text:\n" + info.text, script && (scriptError ? "Your test script failed: " + scriptError : "Test script returned: " + (result ?? "undefined (return a value to see it)"))].filter(Boolean).join("\n");
+    return { problems: unique, tried, report: report.slice(0, 5000) };
   } finally { w.destroy(); }
 }
 
