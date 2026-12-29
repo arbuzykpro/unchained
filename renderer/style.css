@@ -76,3 +76,5 @@ button{transition:background .15s,border-color .15s,transform .1s}button:active{
 #composer{border-radius:20px;padding:11px;box-shadow:0 14px 44px #0002}#composer:focus-within{box-shadow:0 0 0 1px var(--accent),0 10px 44px var(--glow)}#modes{border-radius:11px}#modes button{border-radius:9px;padding:4px 13px}
 .approve{border-color:var(--ember);border-radius:16px}#pane{background:var(--solid)}dialog{background:var(--solid);border-radius:20px;box-shadow:0 30px 90px #0006}#settings{width:min(680px,92vw)}.menu,#slash{background:var(--solid)}
 #phoneCode{display:flex;gap:18px;align-items:center;margin:12px 0}#qr img{width:190px;height:190px;border-radius:14px;display:block;image-rendering:pixelated}.warn+.warn{margin-top:4px}[data-page=phone] .warn{margin-left:0}
+
+#updNow{width:100%;padding:9px;border-radius:10px;border:1px solid var(--accent,#0a7d5e);background:transparent;color:inherit;font-weight:600;cursor:pointer;margin-bottom:6px}#updNow[hidden]{display:none}

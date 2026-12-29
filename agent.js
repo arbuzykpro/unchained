@@ -178,7 +178,7 @@ async function runAgent(chat, host) {
       const reserve = Math.min(8192, Math.floor(cfg.numCtx / 2));
       const budget = cfg.numCtx - reserve - (system.length + JSON.stringify(tools).length) / 3.3;
       const body = { model: cfg.model, stream: true, keep_alive: "15m", messages: [{ role: "system", content: system }, ...fit(chat.messages, budget)], options: { num_ctx: cfg.numCtx, temperature: cfg.temperature, num_predict: reserve } };
-      if (boost && cfg.boost && /9b/i.test(cfg.model)) body.options.num_gpu = 24; // fits a 6 GB card; far faster than the automatic split
+      if (boost && cfg.boost && /9b/i.test(cfg.model)) body.options.num_gpu = /omnicoder-2/i.test(cfg.model) ? 28 : 29; // fits a 6 GB card; far faster than the automatic split
       if (tools.length && host.caps.has("tools")) body.tools = tools;
       if (host.caps.has("thinking")) body.think = !!cfg.thinking && worthThinking(chat.messages);
       emit("model_start", { step });
