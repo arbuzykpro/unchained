@@ -1,0 +1,20 @@
+name: Unchained
+options: { bundleIdPrefix: local.unchained, deploymentTarget: { iOS: "16.4" } }
+targets:
+  Unchained:
+    type: application
+    platform: iOS
+    sources: [Sources, { path: ../phone, type: folder, buildPhase: resources }, Assets.xcassets]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: local.unchained.phone, MARKETING_VERSION: "1.1.0", CURRENT_PROJECT_VERSION: "1", SWIFT_VERSION: "5.0", TARGETED_DEVICE_FAMILY: "1,2", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon } }
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Unchained
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CFBundleURLTypes: [{ CFBundleURLName: local.unchained.pair, CFBundleURLSchemes: [unchained] }]
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true } # the PC is reached over http inside Tailscale's encryption
+        NSCameraUsageDescription: Take a photo to add to a chat.
+        NSPhotoLibraryUsageDescription: Choose a photo to add to a chat.

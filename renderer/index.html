@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; frame-src http://127.0.0.1:*; form-action 'none'; base-uri 'none'">
+<title>Unchained</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="aurora" aria-hidden="true"></div>
+<aside id="side" aria-label="Chats">
+  <div class="brand"><canvas id="mark" aria-hidden="true"></canvas>Unchained</div>
+  <button id="new" class="primary">New chat <kbd>Ctrl N</kbd></button>
+  <input id="search" type="search" placeholder="Search chats" aria-label="Search chats">
+  <div class="sidehead"><span>Projects</span><button id="addProject" class="icon" title="New project" aria-label="New project">+</button></div>
+  <div id="projects"></div>
+  <div class="sidehead"><span id="chatsHead">Chats</span></div>
+  <nav id="chats"></nav>
+  <button id="openSettings" class="ghost">Settings</button>
+</aside>
+<main>
+  <header>
+    <button id="toggleSide" class="icon" title="Show or hide chats (Ctrl B)" aria-label="Show or hide chats">☰</button>
+    <h1 id="title">New chat</h1>
+    <button id="modelBtn" class="ghost" title="Change model"></button>
+    <button id="exportBtn" class="ghost">Export</button>
+    <button id="togglePane" class="ghost" title="Show or hide the result (Ctrl P)">Result</button>
+  </header>
+  <div id="banner" hidden></div>
+  <div id="log" tabindex="-1" aria-live="polite"></div>
+  <div id="composer">
+    <div id="slash" hidden role="listbox" aria-label="Shortcuts"></div>
+    <div id="attached"></div>
+    <textarea id="input" rows="1" placeholder="What should I build?" aria-label="Message"></textarea>
+    <div class="row">
+      <div id="modes" role="radiogroup" aria-label="Mode">
+        <button role="radio" data-mode="chat" title="Talk only">Chat</button><button role="radio" data-mode="plan" title="Read files and write a plan first">Plan</button><button role="radio" data-mode="build" title="Create files, run and test them">Build</button>
+      </div>
+      <button id="attach" class="ghost">Attach</button>
+      <button id="folder" class="ghost" title="Work in an existing folder">Folder</button>
+      <span id="status" role="status"></span>
+      <button id="send" class="primary">Send</button>
+    </div>
+  </div>
+</main>
+<section id="pane" hidden aria-label="Result">
+  <div id="grip" aria-hidden="true"></div>
+  <header>
+    <div id="tabs" role="tablist"><button role="tab" data-tab="preview">Preview</button><button role="tab" data-tab="files">Files</button></div>
+    <select id="page" aria-label="Page to preview"></select>
+    <button id="reload" class="ghost">Reload</button>
+    <button id="browser" class="ghost">Open in browser</button>
+    <button id="explorer" class="ghost">Open folder</button>
+  </header>
+  <div id="previewTab"><iframe id="frame" title="Preview" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-pointer-lock"></iframe><p id="noPreview" class="empty">Pages you build show up here, running.</p></div>
+  <div id="filesTab" hidden><div id="tree"></div><div id="viewer"><div id="viewHead"><span id="viewName"></span><button id="copyFile" class="ghost">Copy</button></div><pre><code id="code"></code></pre></div></div>
+</section>
+<dialog id="settings" aria-labelledby="setTitle">
+  <form method="dialog"><h2 id="setTitle">Settings</h2><button class="icon" aria-label="Close">✕</button></form>
+  <div id="setTabs" role="tablist"><button role="tab" data-s="model">Model</button><button role="tab" data-s="phone">Phone</button><button role="tab" data-s="behaviour">Behaviour</button><button role="tab" data-s="memory">Memory</button><button role="tab" data-s="shortcuts">Shortcuts</button></div>
+  <div data-page="model">
+    <p id="ollamaState"></p>
+    <div id="models"></div>
+    <label>Download a model<span class="inline"><input id="pullName" placeholder="Name from ollama.com/library"><button id="pullBtn">Download</button></span></label>
+    <div id="pullBox" hidden><progress id="pullBar" max="100"></progress><span id="pullText"></span><button id="pullCancel" class="ghost">Cancel</button></div>
+    <label>Memory for the conversation<select id="numCtx"><option value="8192">8,000 tokens (lightest)</option><option value="16384">16,000 tokens</option><option value="32768">32,000 tokens</option><option value="65536">64,000 tokens (needs much more memory)</option></select></label>
+    <label>Creativity <output id="tempOut"></output><input id="temperature" type="range" min="0" max="1.5" step="0.1"></label>
+  </div>
+  <div data-page="phone" hidden>
+    <p>Use Unchained from your iPhone anywhere. Tailscale must be on for both devices.</p>
+    <label class="check"><input type="checkbox" id="phoneOn"> Let my phone connect to this PC</label>
+    <p id="phoneState" role="status"></p>
+    <div id="phoneCode" hidden><div id="qr"></div><div><p><b>With the app:</b> scan this with your iPhone camera, or paste the code into the app.</p><p><b>Without it:</b> open the link in Safari on your iPhone.</p><div class="row"><button id="copyCode">Copy code</button><button id="copyLink">Copy Safari link</button><button id="newCode" class="ghost">Disconnect all phones</button></div></div></div>
+    <p class="warn">Anyone with this code who is also on your Tailscale network can use the model and approve commands on this PC.</p>
+  </div>
+  <div data-page="behaviour" hidden>
+    <label class="check"><input type="checkbox" id="boost"> Use more graphics memory for speed (turn off while gaming)</label>
+    <label class="check"><input type="checkbox" id="autoUpdate"> Install updates automatically</label>
+    <div class="row"><span id="updState"></span><button id="updBtn">Check for updates</button></div>
+    <label>Theme<select id="theme"><option value="system">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <label class="check"><input type="checkbox" id="thinking"> Let the model think before answering (smarter, slower)</label>
+    <label class="check"><input type="checkbox" id="autoFix"> Send page errors back to the model to fix</label>
+    <label class="check"><input type="checkbox" id="web"> Allow web search and reading web pages</label>
+    <label class="check"><input type="checkbox" id="autoRun"> Run commands without asking me</label>
+    <p class="warn">Commands can change anything on your PC, not just the project folder. This model has no safety limits, so asking first is safer.</p>
+    <label>Standing instructions<textarea id="instructions" rows="5" placeholder="How the model should always behave"></textarea></label>
+    <label>Where new projects are saved<span class="inline"><input id="projectsDir" readonly><button id="pickDir">Change</button></span></label>
+  </div>
+  <div data-page="memory" hidden>
+    <label class="check"><input type="checkbox" id="useMemory"> Remember facts between chats</label>
+    <label>One fact per line<textarea id="memory" rows="10"></textarea></label>
+    <button id="saveMemory" class="primary">Save memory</button>
+  </div>
+  <div data-page="shortcuts" hidden>
+    <p>Type <b>/</b> in a message to use these.</p>
+    <div id="promptList"></div>
+    <button id="addPrompt">Add shortcut</button>
+    <h3>Keys</h3>
+    <p class="keys"><kbd>Enter</kbd> send · <kbd>Shift Enter</kbd> new line · <kbd>Esc</kbd> stop · <kbd>Ctrl N</kbd> new chat · <kbd>Ctrl K</kbd> search · <kbd>Ctrl B</kbd> chats · <kbd>Ctrl P</kbd> result · <kbd>Ctrl Alt U</kbd> bring the app forward from anywhere</p>
+  </div>
+</dialog>
+<dialog id="ask"><form method="dialog"><h2 id="askTitle"></h2><div id="askBody"></div><div class="row end"><button value="cancel" formnovalidate>Cancel</button><button id="askOk" value="ok" class="primary"></button></div></form></dialog>
+<div id="toast" role="alert" hidden></div>
+<script src="marked.umd.js"></script><script src="purify.min.js"></script><script src="highlight.min.js"></script>
+<script src="ring.js"></script><script src="qrcode.js"></script><script src="app.js"></script>
+</body>
+</html>

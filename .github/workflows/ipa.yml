@@ -1,0 +1,18 @@
+name: Build iPhone app
+on: { workflow_dispatch: {}, push: { tags: ["v*"] } }
+permissions: { contents: read }
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: |
+          mkdir -p ios/Assets.xcassets/AppIcon.appiconset
+          sips -z 1024 1024 icon.png -s format jpeg --out /tmp/i.jpg && sips -s format png /tmp/i.jpg --out ios/Assets.xcassets/AppIcon.appiconset/icon.png
+          echo '{"info":{"version":1,"author":"xcode"}}' > ios/Assets.xcassets/Contents.json
+          echo '{"images":[{"idiom":"universal","platform":"ios","size":"1024x1024","filename":"icon.png"}],"info":{"version":1,"author":"xcode"}}' > ios/Assets.xcassets/AppIcon.appiconset/Contents.json
+      - run: cd ios && xcodegen && xcodebuild -project Unchained.xcodeproj -scheme Unchained -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - run: mkdir Payload && cp -R ios/build/Build/Products/Release-iphoneos/Unchained.app Payload/ && zip -qry Unchained.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: Unchained-ipa, path: Unchained.ipa }

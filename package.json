@@ -1,0 +1,52 @@
+{
+  "name": "unchained",
+  "productName": "Unchained",
+  "version": "1.1.1",
+  "description": "A private desktop assistant that builds things with a local model",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable nsis"
+  },
+  "build": {
+    "appId": "local.unchained.app",
+    "files": [
+      "main.js",
+      "preload.js",
+      "agent.js",
+      "tools.js",
+      "store.js",
+      "bridge.js",
+      "updates.js",
+      "renderer/**",
+      "phone/**"
+    ],
+    "win": {
+      "icon": "icon.png"
+    },
+    "portable": {
+      "artifactName": "Unchained-Portable.exe"
+    },
+    "nsis": {
+      "artifactName": "Unchained-Setup.exe",
+      "oneClick": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "arbuzykpro",
+      "repo": "unchained"
+    }
+  },
+  "devDependencies": {
+    "@highlightjs/cdn-assets": "^11.13.0",
+    "dompurify": "^3.5.2",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "marked": "^18.4.5",
+    "playwright-core": "^1.66.1",
+    "qrcode-generator": "^2.0.4"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}
