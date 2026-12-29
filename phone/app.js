@@ -216,7 +216,7 @@ function render() {
   if ($("talk").hidden && !chat) return; const log = $("log"), stick = log.scrollHeight - log.scrollTop - log.clientHeight < 120, ms = chat?.messages ?? [], out = [];
   $("title").textContent = chat?.title ?? "New chat"; $("result").hidden = !(chat?.files?.length); liveRing = live = null;
   ms.forEach((m, i) => {
-    if (m.role === "tool") return; if (m.auto) { out.push(el("div", { className: "step bad", textContent: /check of/.test(m.content) ? "Found problems, fixing them" : "Asked the model to continue" })); return; }
+    if (m.role === "tool") return; if (m.auto) { out.push(el("div", { className: "step bad", textContent: /check of/.test(m.content) ? "Found problems, fixing them" : /honesty/.test(m.content) ? "Asked the model for proof" : "Asked the model to continue" })); return; }
     if (m.role === "user") { const b = el("div", { className: "msg user" }); for (const d of m.images ?? []) b.append(el("img", { src: "data:image/jpeg;base64," + d, alt: "Your photo" })); if (m.shown ?? m.content) b.append(el("p", { textContent: m.shown ?? m.content })); out.push(b); return; }
     const b = el("div", { className: "msg" }); if (m.content) b.append(md(m.content));
     (m.tool_calls ?? []).forEach((t, k) => { const r = ms[i + 1 + k], a = t.function.arguments ?? {}, no = /^The user did not allow/.test(r?.content ?? ""); b.append(el("div", { className: "step" + (r?.role === "tool" && !r.ok ? " bad" : "") }, no ? "Did not run " : (DID[t.function.name] ?? t.function.name) + " ", el("b", { textContent: String(a.path ?? a.command ?? a.query ?? a.url ?? a.text ?? a.fact ?? "").slice(0, 120) }))); });

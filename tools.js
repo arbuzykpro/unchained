@@ -59,9 +59,12 @@ const running = new Set();
 function killTree(child) { if (child.pid && child.exitCode === null) execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], () => {}); }
 function stopAll() { for (const c of running) killTree(c); }
 
+// Without this, Windows PowerShell replaces non-Latin letters (such as a Cyrillic folder name) with question marks.
+const UTF8 = "$OutputEncoding=[Console]::OutputEncoding=New-Object Text.UTF8Encoding $false; ";
 function runCommand(root, command, background, signal) {
   return new Promise((resolve) => {
-    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], { cwd: root, windowsHide: true });
+    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", UTF8 + command], { cwd: root, windowsHide: true });
+    child.stdout.setEncoding("utf8"); child.stderr.setEncoding("utf8");
     running.add(child);
     let out = "", finished = false;
     const add = (d) => { if (out.length < 200000) out += d; };

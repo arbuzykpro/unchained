@@ -18,6 +18,8 @@ function reply(q) {
   if (/paste/.test(u)) return say("Here you go:\n\n**notes.html**\n```html\n" + page(good, "Pasted").replace(/></g, ">\n<") + "\n\n\n\n\n\n```\nEnjoy.");
   if (/command/.test(u)) return tools ? say("Result: " + last.content) : tc("run_command", { command: "Write-Output ('he'+'llo')" });
   if (/escape/.test(u)) return tools ? say("Result: " + last.content) : tc("write_file", { path: "../evil.txt", content: "x" });
+  if (/bluff/.test(u)) return tools ? say(/honesty check/.test(last.content) ? "I have not tested this." : "Tested and working!") : tc("write_file", { path: "fps.lua", content: "print(1)" });
+  if (/where am i/.test(u)) return tools ? say("Result: " + last.content) : tc("run_command", { command: "Write-Output (-join [char[]](1044,1086,1082)); cmd /c echo %CD%" });
   if (/slow/.test(u)) return "slow";
   if (/malformed/.test(u)) { if (!failedOnce) { failedOnce = true; return { error: "error parsing tool call: invalid JSON" }; } return say("Recovered."); }
   if (/remember/.test(u)) return tools ? say("Noted.") : tc("remember", { fact: "Likes green" });

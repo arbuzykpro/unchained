@@ -50,7 +50,7 @@ function render() {
   const ms = chat.messages, lastA = ms.findLastIndex((m) => m.role === "assistant"), lastU = ms.findLastIndex((m) => m.role === "user" && !m.auto);
   ms.forEach((m, i) => {
     if (m.role === "tool") return;
-    if (m.auto) { log.append(el("div", { className: "step bad" }, el("details", {}, el("summary", { textContent: /check of/.test(m.content) ? "Found problems, fixing them" : "Asked the model to continue" }), el("pre", { textContent: m.content })))); return; }
+    if (m.auto) { log.append(el("div", { className: "step bad" }, el("details", {}, el("summary", { textContent: /check of/.test(m.content) ? "Found problems, fixing them" : /honesty/.test(m.content) ? "Asked the model for proof" : "Asked the model to continue" }), el("pre", { textContent: m.content })))); return; }
     if (m.role === "user") { log.append(userNode(m)); return; }
     const box = el("div", { className: "msg bot" });
     if (m.thinking) box.append(el("details", {}, el("summary", { textContent: "Thinking" }), el("div", { className: "think", textContent: m.thinking })));
@@ -60,6 +60,7 @@ function render() {
     if (m.error) box.append(el("div", { className: "error", textContent: m.error }));
     (m.tool_calls ?? []).forEach((tc, k) => box.append(stepNode(tc, ms[i + 1 + k]?.role === "tool" ? ms[i + 1 + k] : null)));
     if (m.check) box.append(el("p", { className: m.check.problems.length ? "badtext" : "good", textContent: m.check.problems.length ? `${m.check.page} still has problems: ${m.check.problems.join("; ")}` : `${m.check.page} opened without errors.` }));
+    if (m.untested?.length) box.append(el("p", { className: "badtext", textContent: `Not tested: ${m.untested.join(", ")}. Nothing has run ${m.untested.length > 1 ? "these files" : "this file"}, so it may not work.` }));
     if (!m.tool_calls && busyChat !== chat.id || m.checkpoint) {
       const t = el("div", { className: "tools" });
       if (m.content) { t.append(el("button", { textContent: "Copy", onclick: (e) => copy(m.content, e.target) })); t.append(el("button", { textContent: "Read aloud", onclick: (e) => speak(m.content, e.target) })); }

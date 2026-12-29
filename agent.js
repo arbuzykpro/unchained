@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
 const { randomUUID } = require("node:crypto");
-const { toolsFor, runTool, cut } = require("./tools");
+const { toolsFor, runTool, cut, walk } = require("./tools");
 
 const PROMPTS = {
   chat: "You are a helpful, direct assistant running privately on the user's Windows computer. Answer clearly and concisely in Markdown.",
@@ -15,7 +15,13 @@ Rules:
 - For apps, games, tools and pages, prefer one self-contained index.html with inline CSS and JavaScript, unless the user wants something else. Do not depend on internet files.
 - After building a page, use check_page with a script that clicks the main controls and returns what changed. Fix every problem you find.
 - For other programs, run them with run_command to prove they work.
-- Finish with one or two short sentences: what you made and how to use it. Only claim what you tested.
+- Never fake a feature. A button that only shows "done" or "success" without doing the work is a bug. If part of a request cannot really be done, say so first, in plain words, and build only what is real.
+- Save files with the normal extension for their language (Roblox scripts are .lua).
+- Only use functions and services that you know exist. If you are unsure, look them up with web_search or say that you are unsure.
+- When the user says something does not work, believe them. Read all the code involved, follow what really happens from the click to the result, and find the cause before changing anything. If the feature was never real, admit it.
+- Never say "tested", "working" or "fixed" unless a tool result in this chat proves it. If you could not test it here, say "I have not tested this".
+- Do not explain an odd result with a guess. Check it, or say you do not know.
+- Finish with one or two short sentences: what you made and how to use it.
 - If the user only asks a question, just answer it.`,
 };
 
@@ -98,6 +104,25 @@ async function* streamChat(base, body, signal, onQuiet) {
   if (!finished) throw new Error("terminated");
 }
 
+const PLAIN = /\.(md|txt|json|csv|ya?ml|toml|ini|svg|png|jpe?g|gif|webp|ico|woff2?|mp3|wav|lock|gitignore)$/i; // everything else is treated as code
+const LOOKS = /^\s*(get-content|gc|cat|type|dir|ls|get-childitem|gci|get-item|test-path|copy-item|cp|copy|move-item|mv|remove-item|rm|del|select-string|echo|write-output)\b/i;
+const ADMITS = /\buntested\b|(?:\b(?:not|never|cannot|unable to)|n['’]t)\b[^.!\n]{0,40}\btest(?:ed)?\b/i;
+
+/** Facts the model would otherwise guess at: where it is, what exists, and whether it was cut off. */
+function situation(chat, host) {
+  const out = ["You run inside a desktop app called Unchained. If the user says they closed or reopened Unchained, they mean this app, not what you built."];
+  let root = null; try { root = host.root(false); } catch {}
+  if (chat.mode !== "chat" && root && fs.existsSync(root)) {
+    const files = walk(root).slice(0, 60).map((f) => f.path);
+    out.push(`The project folder is exactly: ${root}\nCopy this path character for character when asked for a location.\nFiles in it: ${files.join(", ") || "none yet"}`);
+  }
+  const said = chat.messages.filter((m) => m.role === "user" && !m.auto), before = chat.messages.slice(0, chat.messages.lastIndexOf(said.at(-1)));
+  if (said.length > 1) out.push(`This chat began with the request: "${cut(said[0].content, 400)}"`);
+  const prev = before.at(-1);
+  if (prev && (prev.role !== "assistant" || prev.tool_calls || prev.stopped || prev.error)) out.push(`Your previous turn was cut off before you finished. You were working on: "${cut(said.findLast((m) => before.includes(m))?.content ?? "", 400)}". If the user wants you to continue, finish that work now.`);
+  return out.join("\n\n");
+}
+
 /**
  * host: { base, store, emit(type, data), root(create), approve(cmd), checkPage(path, script), signal }
  */
@@ -107,11 +132,14 @@ async function runAgent(chat, host) {
   const turn = randomUUID();
   const checkpoint = {};
   const changed = new Set();
+  const untested = new Set(); // changed files that nothing has run or opened since
+  let doubted = false;
   let checkedVersion = 0, version = 0, fixes = 0, nudged = 0, wroteAny = false, boost = true;
   const project = store.projects.find((p) => p.id === chat.projectId);
 
   const system = [PROMPTS[chat.mode] ?? PROMPTS.chat, `Today is ${new Date().toDateString()}.`,
     cfg.instructions && `The user's standing instructions:\n${cfg.instructions}`,
+    situation(chat, host),
     project?.instructions && `Instructions for the project "${project.name}":\n${project.instructions}`,
     cfg.useMemory && store.memory.length && `Things you remember about the user:\n- ${store.memory.slice(-30).join("\n- ")}`,
   ].filter(Boolean).join("\n\n");
@@ -123,10 +151,13 @@ async function runAgent(chat, host) {
       if (!(file in checkpoint)) checkpoint[file] = fs.existsSync(file) ? fs.readFileSync(file).toString("base64") : null;
       changed.add(path.relative(fs.realpathSync(host.root(true)), file).replaceAll("\\", "/"));
       version++; wroteAny = true;
+      if (!PLAIN.test(file)) untested.add(path.relative(fs.realpathSync(host.root(true)), file).replaceAll("\\", "/"));
     },
-    async checkPage(p, script) { const r = await host.checkPage(p, script); if (!r.problems.length) checkedVersion = version; return r.report; },
+    async checkPage(p, script) { const r = await host.checkPage(p, script); if (!r.problems.length) { checkedVersion = version; pageTested(); } return r.report; },
     remember(fact) { if (!fact.trim()) throw new Error("Nothing to remember."); if (!store.memory.includes(fact)) store.setMemory([...store.memory, fact]); return "Remembered."; },
   };
+  // Opening a page exercises web files only; a Lua or Python file beside it stays untested.
+  const pageTested = () => { for (const f of untested) if (/\.(html?|css|m?js)$/i.test(f)) untested.delete(f); };
   const push = (m) => { const msg = { id: randomUUID(), ts: Date.now(), ...m }; chat.messages.push(msg); chat.updated = Date.now(); store.saveChat(chat); emit("message", msg); return msg; };
   const execTool = async (name, args) => {
     emit("tool_start", { name, args });
@@ -172,6 +203,8 @@ async function runAgent(chat, host) {
           const { name, arguments: args } = c.function;
           const r = await execTool(name, args);
           push({ role: "tool", tool_name: name, content: r.content, ok: r.ok });
+          // A command counts as a test of the files it names, if it succeeded.
+          if (name === "run_command" && r.ok && /^Exit code 0\b/.test(r.content) && !LOOKS.test(args?.command ?? "")) for (const f of untested) if (String(args.command).includes(path.basename(f))) untested.delete(f);
           emit("files", {});
         }
         continue;
@@ -200,6 +233,7 @@ async function runAgent(chat, host) {
           emit("tool_start", { name: "check_page", args: { path: page } });
           const r = await host.checkPage(page);
           checkedVersion = version;
+          if (!r.problems.length) pageTested();
           if (r.problems.length && cfg.autoFix && fixes < 3) {
             fixes++;
             push({ role: "user", auto: true, content: `[Automatic check of ${page}] Problems found:\n${cut(r.problems.join("\n"), 2500)}\nFix them in the files now.` });
@@ -208,6 +242,17 @@ async function runAgent(chat, host) {
           msg.check = { page, problems: r.problems };
           store.saveChat(chat);
         }
+      }
+      // Code needs proof or an admission. Ask once; if there is still none, the app says so itself.
+      for (const f of untested) if (!fs.existsSync(path.join(host.root(true), f))) untested.delete(f);
+      if (chat.mode === "build" && untested.size) {
+        if (!doubted && !ADMITS.test(content)) {
+          doubted = true;
+          push({ role: "user", auto: true, content: `[Automatic honesty check] Nothing has run these files since you changed them: ${[...untested].join(", ")}. Run them now with run_command if that is possible on this PC. If it is not, reply again and say plainly that they are untested, and why. Also say so if any feature only pretends to work.` });
+          continue;
+        }
+        msg.untested = [...untested];
+        store.saveChat(chat);
       }
       return;
     }
