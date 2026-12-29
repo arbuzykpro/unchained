@@ -108,6 +108,13 @@ const PLAIN = /\.(md|txt|json|csv|ya?ml|toml|ini|svg|png|jpe?g|gif|webp|ico|woff
 const LOOKS = /^\s*(get-content|gc|cat|type|dir|ls|get-childitem|gci|get-item|test-path|copy-item|cp|copy|move-item|mv|remove-item|rm|del|select-string|echo|write-output)\b/i;
 const ADMITS = /\buntested\b|(?:\b(?:not|never|cannot|unable to)|n['’]t)\b[^.!\n]{0,40}\btest(?:ed)?\b/i;
 
+/** Thinking before every small step is most of the wait. Think about the request and about problems, not about routine results. */
+function worthThinking(messages) {
+  const last = messages.at(-1);
+  if (last?.role === "tool") return last.ok === false || /^Exit code [^0]|Problems found/.test(last.content);
+  return !last?.auto || /check of/.test(last.content);
+}
+
 /** Facts the model would otherwise guess at: where it is, what exists, and whether it was cut off. */
 function situation(chat, host) {
   const out = ["You run inside a desktop app called Unchained. If the user says they closed or reopened Unchained, they mean this app, not what you built."];
@@ -173,7 +180,7 @@ async function runAgent(chat, host) {
       const body = { model: cfg.model, stream: true, keep_alive: "15m", messages: [{ role: "system", content: system }, ...fit(chat.messages, budget)], options: { num_ctx: cfg.numCtx, temperature: cfg.temperature, num_predict: reserve } };
       if (boost && cfg.boost && /9b/i.test(cfg.model)) body.options.num_gpu = 24; // fits a 6 GB card; far faster than the automatic split
       if (tools.length && host.caps.has("tools")) body.tools = tools;
-      if (host.caps.has("thinking")) body.think = !!cfg.thinking;
+      if (host.caps.has("thinking")) body.think = !!cfg.thinking && worthThinking(chat.messages);
       emit("model_start", { step });
       let content = "", thinking = "", calls = [], last = {};
       try {
